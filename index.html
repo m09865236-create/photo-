@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>مولّد رابط الأداة</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{--bg:#080b14;--line:rgba(255,255,255,.12);--txt:#e9eefb;--dim:#93a0bd;--acc:#5b8cff;--acc2:#8b5bff;--ok:#31d0aa;--bad:#ff5d6c}
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px 18px 60px;font-family:Tajawal,system-ui,sans-serif;color:var(--txt);
+    background:radial-gradient(900px 500px at 50% -15%,#1b2749 0%,transparent 70%),var(--bg);min-height:100vh}
+  .wrap{max-width:560px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  p.sub{margin:0 0 22px;font-size:14px;color:var(--dim);line-height:1.7}
+  label{display:block;font-size:13px;color:var(--dim);margin:16px 0 6px}
+  input,textarea{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(0,0,0,.4);color:var(--txt);font:inherit;font-size:13px;direction:ltr}
+  input:focus,textarea:focus{outline:none;border-color:var(--acc)}
+  button{cursor:pointer;font:inherit;border:0;border-radius:13px;padding:14px;font-weight:700;color:#fff;
+    background:linear-gradient(145deg,var(--acc),var(--acc2));width:100%;margin-top:18px}
+  button.sm{padding:11px;font-size:13px;margin:0}
+  button.ghost{background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--txt);font-weight:500}
+  .out{display:none;margin-top:20px;padding:16px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.04)}
+  .out.on{display:block}
+  .lbl{font-size:12px;color:var(--dim);margin-bottom:8px}
+  textarea{height:88px;resize:vertical;word-break:break-all}
+  .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+  .qrc{display:flex;justify-content:center;margin-top:14px}
+  .qrc img,.qrc canvas{background:#fff;padding:8px;border-radius:12px}
+  .msg{font-size:13px;margin-top:10px;min-height:18px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)}
+  hr{border:0;border-top:1px solid var(--line);margin:26px 0 6px}
+  ol{font-size:13px;color:var(--dim);line-height:2;padding-inline-start:18px}
+  code{background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px;font-size:12px;direction:ltr;display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>مولّد رابط الأداة</h1>
+  <p class="sub">حط رابط الويبهوك ورابط صفحة الأداة المرفوعة، واخرج رابط نهائي جاهز — واختبر الويبهوك قبل ما تبعت.</p>
+
+  <label>1. رابط ويبهوك ديسكورد</label>
+  <input id="wh" placeholder="https://discord.com/api/webhooks/..." />
+
+  <label>2. رابط صفحة الأداة بعد رفعها (https)</label>
+  <input id="base" placeholder="https://username.github.io/tool/g.html" />
+
+  <button id="gen">توليد الرابط</button>
+
+  <div class="out" id="out">
+    <div class="lbl">الرابط الجاهز للإرسال</div>
+    <textarea id="link" readonly></textarea>
+    <div class="row">
+      <button class="sm" id="copy">نسخ</button>
+      <button class="sm ghost" id="open">فتح للتجربة</button>
+      <button class="sm ghost" id="qrBtn">QR</button>
+    </div>
+    <div class="qrc" id="qrc"></div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <hr />
+  <button class="ghost" id="test">اختبار الويبهوك الآن</button>
+  <div class="msg" id="testMsg"></div>
+
+  <ol>
+    <li>ارفع ملف <code>g.html</code> على GitHub Pages أو Netlify أو Cloudflare Pages.</li>
+    <li>خد اللينك المرفوع وحطه فوق، واضغط توليد.</li>
+    <li>اضغط «اختبار الويبهوك» — لو ظهرت رسالة في ديسكورد يبقى شغال.</li>
+    <li>ابعت الرابط للضحية (واتساب / تليجرام / أي حاجة).</li>
+    <li>أول ما يفتحه ويلامس الشاشة، معرضه يفتح، وأي صورة يختارها توصلك على طول.</li>
+  </ol>
+</div>
+
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var wh = $("wh"), base = $("base"), out = $("out"), link = $("link"), msg = $("msg"), qrc = $("qrc");
+
+  wh.value = localStorage.getItem("gen_wh") || "";
+  base.value = localStorage.getItem("gen_base") || "";
+
+  function say(el, text, ok) {
+    el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "bad");
+  }
+
+  $("gen").addEventListener("click", function () {
+    var w = wh.value.trim(), b = base.value.trim();
+    localStorage.setItem("gen_wh", w);
+    localStorage.setItem("gen_base", b);
+
+    if (!/^https:\/\/discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(w)) {
+      out.classList.add("on"); say(msg, "رابط الويبهوك غلط أو ناقص", false); return;
+    }
+    if (!/^https?:\/\/.+/.test(b)) {
+      out.classList.add("on"); say(msg, "حط رابط الصفحة المرفوعة (https)", false); return;
+    }
+
+    var sep = b.indexOf("?") > -1 ? "&" : "?";
+    var final = b + sep + "wh=" + encodeURIComponent(w);
+    link.value = final;
+    out.classList.add("on");
+    say(msg, "الرابط جاهز — طوله " + final.length + " حرف", true);
+    qrc.innerHTML = "";
+
+    $("copy").onclick = function () {
+      link.select();
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(final).then(function () {
+          say(msg, "تم النسخ ✔", true);
+        }).catch(function () { document.execCommand("copy"); say(msg, "تم النسخ", true); });
+      } else {
+        document.execCommand("copy"); say(msg, "تم النسخ", true);
+      }
+    };
+    $("open").onclick = function () { window.open(final, "_blank"); };
+    $("qrBtn").onclick = function () {
+      qrc.innerHTML = "";
+      try {
+        new QRCode(qrc, { text: final, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+      } catch (e) {
+        var img = document.createElement("img");
+        img.width = 200; img.height = 200;
+        img.src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(final);
+        qrc.appendChild(img);
+      }
+    };
+  });
+
+  $("test").addEventListener("click", async function () {
+    var w = wh.value.trim();
+    var tm = $("testMsg");
+    if (!w) { say(tm, "حط رابط الويبهوك الأول", false); return; }
+    say(tm, "جاري الاختبار…", true);
+    try {
+      var fd = new FormData();
+      fd.append("payload_json", JSON.stringify({
+        username: "Gallery Monitor",
+        content: "✅ **اختبار ناجح** — الأداة متصلة بالويبهوك صح.",
+        embeds: [{ title: "اختبار الاتصال", color: 0x31d0aa, description: "لو وصلتك الرسالة دي يبقى كل حاجة شغالة." }]
+      }));
+      var r = await fetch(w, { method: "POST", body: fd });
+      if (r.ok) say(tm, "تم الإرسال ✔ شوف قناة ديسكورد", true);
+      else if (r.status === 401 || r.status === 404) say(tm, "الويبهوك غلط أو اتمسح", false);
+      else say(tm, "فشل — كود " + r.status, false);
+    } catch (e) {
+      say(tm, "فشل الاتصال — اتأكد من الرابط", false);
+    }
+  });
+})();
+</script>
+</body>
+</html>
